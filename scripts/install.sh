@@ -52,6 +52,12 @@ apt-get install -y --no-install-recommends \
     curl \
     git
 
+# 1b. Install Tailscale for Remote Home Mesh Access
+log_info "Installing Tailscale..."
+if ! command -v tailscale >/dev/null 2>&1; then
+    curl -fsSL https://tailscale.com/install.sh | sh || log_warn "Tailscale install script skipped; can be installed manually."
+fi
+
 # 2. Kernel overlay configuration in /boot/firmware/config.txt
 CONFIG_TXT="/boot/firmware/config.txt"
 if [[ ! -f "$CONFIG_TXT" && -f "/boot/config.txt" ]]; then

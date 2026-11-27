@@ -38,24 +38,25 @@ The script leverages the Linux Kernel **ConfigFS** framework (`/sys/kernel/confi
 - **Location**: `/usr/local/bin/r36s-nat.sh`
 
 #### Technical Mechanism:
-Translates the R36S handheld's local link into an Internet-routable connection:
-1. **Sysctl IP Forwarding**: Enables `net.ipv4.ip_forward=1` to allow kernel packet transit between `usb0` (handheld) and `wlan0` (Wi-Fi).
-2. **Firewall Rule Flushing**: Cleans legacy table entries to prevent interface deadlock.
-3. **NAT Masquerade**:
-   ```bash
-   iptables -t nat -A POSTROUTING -o wlan0 -j MASQUERADE
-   ```
-   Re-writes outbound source IP addresses from `192.168.7.2` (R36S) to the Pi's Wi-Fi IP address.
-4. **Stateful Connection Tracking**:
-   ```bash
-   iptables -A FORWARD -i wlan0 -o usb0 -m state --state RELATED,ESTABLISHED -j ACCEPT
-   iptables -A FORWARD -i usb0 -o wlan0 -j ACCEPT
-   ```
-5. **TCP Maximum Segment Size (MSS) Clamping**:
+Translates the R36S handheld's local link into an Internet-routable and remote-accessible connection:
+1. **Sysctl IP Forwarding**: Enables `net.ipv4.ip_forward=1` to allow kernel packet transit between `usb0` (handheld), `wlan0` (local Wi-Fi), and `tailscale0` (encrypted WireGuard mesh).
+2. **Firewall Rule Management**:
+   - Outbound masquerade to local Wi-Fi:
+     ```bash
+     iptables -t nat -A POSTROUTING -o wlan0 -j MASQUERADE
+     ```
+   - Outbound masquerade to Tailscale mesh:
+     ```bash
+     iptables -t nat -A POSTROUTING -o tailscale0 -j MASQUERADE
+     ```
+   - Allows bidirectional stateful forwarding across both paths.
+3. **Tailscale Remote Gateway**:
+   When traveling, the R36S routes traffic bound for private home subnets (`192.168.4.x`) or Tailscale 100.x.y.z IPs directly through the encrypted `tailscale0` interface, reaching your home RomM server (`192.168.4.219:3690`) without opening ports on your home router.
+4. **TCP Maximum Segment Size (MSS) Clamping**:
    ```bash
    iptables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
    ```
-   Prevents packet fragmentation issues when crossing the virtual USB CDC-ECM MTU threshold, ensuring full-speed RetroAchievements, PortMaster, and game downloads.
+   Prevents packet fragmentation issues when crossing the virtual USB CDC-ECM and WireGuard MTU thresholds, ensuring full-speed RetroAchievements, PortMaster, and game downloads.
 
 ---
 

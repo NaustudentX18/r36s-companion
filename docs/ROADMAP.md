@@ -4,6 +4,28 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 
 ---
 
+## 🔥 TOP PRIORITY: Tailscale Remote Mesh & Home Server Access (v1.1.0 - Immediate Next Release)
+
+> [!IMPORTANT]
+> **Priority Status: HIGHEST ON ROADMAP**
+> Allows the R36S handheld to securely access your home RomM server (`192.168.4.219:3690`), home NAS, personal file servers, and self-hosted apps from anywhere in the world (via phone mobile hotspot, hotel Wi-Fi, or guest networks) with zero open ports or firewall pinholes.
+
+### Architecture & Capabilities:
+1. **Zero-Configuration WireGuard Mesh**:
+   - The Pi Zero 2 W runs the lightweight official Tailscale daemon (`tailscaled`).
+   - Obtains a 100.x.y.z Tailscale IP and securely joins your private home tailnet.
+2. **Subnet Routing & Exit Node Support**:
+   - The Pi Zero 2 W acts as an autonomous Tailscale client or subnet router.
+   - Any traffic initiated by the R36S (`192.168.7.2`) targeting home subnets (such as `192.168.4.0/24`) is automatically routed over `tailscale0` via iptables masquerading in `r36s-nat.sh`.
+   - Your home RomM server, Syncthing storage pools, and desktop PCs appear to the R36S exactly as if you were sitting on your home couch.
+3. **Seamless Dynamic QR Code Authentication**:
+   - If unauthenticated, the 2.4" SPI TFT HUD automatically renders the Tailscale login QR code on Page 1.
+   - Point your phone camera at the 2.4" screen to authenticate the dongle in 5 seconds.
+4. **Web Portal Tailscale Hub**:
+   - The companion dashboard (`app.py`) displays real-time Tailscale status, your private MagicDNS name, Tailnet connection state, and a one-click re-authenticate toggle.
+
+---
+
 ## Phase 1: Core Connectivity & Telemetry (Completed - v1.0.0)
 
 - [x] **Zero-Config USB CDC-ECM Tethering**: Automatic IP allocation (`192.168.7.2`) and outbound NAT routing over OTG.
@@ -16,7 +38,7 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 
 ---
 
-## Phase 2: Audio & Peripheral Proxy (v1.1.0)
+## Phase 2: Audio & Peripheral Proxy (v1.2.0)
 
 ### 1. Bluetooth Audio Sink & Relay
 - **Concept**: The R36S has a 3.5mm headphone jack but lacks wireless Bluetooth audio.
@@ -36,7 +58,7 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 
 ---
 
-## Phase 3: Dual-Screen & Auxiliary Gaming Features (v1.2.0)
+## Phase 3: Dual-Screen & Auxiliary Gaming Features (v1.3.0)
 
 ### 1. Second-Screen NDS & 3DS Display
 - **Concept**: Use the physical 2.4" SPI TFT as an auxiliary bottom touch screen for dual-screen emulators (DraStic, melonDS).
@@ -49,7 +71,7 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 ### 2. Real-Time RetroAchievements Notification HUD
 - **Concept**: Display unlocked achievement badges, description, and game statistics on the 2.4" screen without obscuring gameplay on the main R36S display.
 - **Implementation**:
-  - RetroArch socket listener (`/opt/r36s-companion/services/cheevo-listener.py`) connects to RetroArch's network command interface (`UDP 55355`).
+  - RetroArch socket listener connects to RetroArch's network command interface (`UDP 55355`).
   - When an achievement triggers, the 2.4" display briefly flashes a full-screen badge banner with trophy art, point value, and title.
 
 ### 3. Smart Battery & Power Profiling
@@ -60,12 +82,12 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 
 ---
 
-## Phase 4: Cloud Ecosystem & Seamless Synchronization (v1.3.0)
+## Phase 4: Cloud Ecosystem & Seamless Synchronization (v1.4.0)
 
 ### 1. Automated Syncthing Multi-Device Mesh
-- **Concept**: Seamless cross-platform game progress synchronization across R36S, Steam Deck, Android devices, and PC.
+- **Concept**: Seamless cross-platform game progress synchronization across R36S, Steam Deck, Android devices (like the Retroid Pocket Duo), and PC.
 - **Implementation**:
-  - Enable headless Syncthing daemon configured to mirror `/storage/roms/` and `/storage/saves/` across devices.
+  - Headless Syncthing daemon mirrors `/storage/roms/` and `/storage/saves/` across devices over Tailscale.
   - As soon as the R36S is docked or powered via the companion dongle, game saves are automatically synced without manual SD card swapping.
 
 ### 2. Autonomous RomM Boxart & State Downloader
@@ -76,4 +98,4 @@ This roadmap outlines the phased development and feature expansion for the R36S 
 ### 3. One-Click OTA Handheld Firmware Backups
 - **Concept**: Full remote image backup over the USB network.
 - **Implementation**:
-  - Trigger `dd` or `partclone` over SSH directly from the companion web portal, saving compressed SD card backup images straight to the Pi's storage or a networked NAS.
+  - Trigger `dd` or `partclone` over SSH directly from the companion web portal, saving compressed SD card backup images straight to the Pi's storage or a networked home NAS via Tailscale.
