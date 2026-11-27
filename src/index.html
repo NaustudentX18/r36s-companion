@@ -96,6 +96,14 @@
           <div id="romm-status" class="stat-val">Checking...</div>
           <div id="romm-url" class="stat-desc">192.168.4.219:3690</div>
         </div>
+        <div class="card">
+          <h3>Tailscale Remote Mesh</h3>
+          <div id="ts-status" class="stat-val">Checking...</div>
+          <div id="ts-ip" class="stat-desc">IP: --</div>
+          <div style="margin-top:10px; display:flex; gap:6px;">
+            <button id="ts-btn" class="btn btn-secondary" style="padding:4px 10px; font-size:0.75rem;" onclick="toggleTailscale()">Connect Tailscale</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -225,8 +233,52 @@
         const rommStat = document.getElementById('romm-status');
         rommStat.textContent = d.romm.reachable ? 'Online' : 'Unreachable';
         rommStat.style.color = d.romm.reachable ? 'var(--success)' : 'var(--danger)';
+
+        // Tailscale
+        if (d.tailscale) {
+          const tsStat = document.getElementById('ts-status');
+          const tsIp = document.getElementById('ts-ip');
+          const tsBtn = document.getElementById('ts-btn');
+          if (d.tailscale.connected) {
+            tsStat.textContent = 'Connected';
+            tsStat.style.color = 'var(--success)';
+            tsIp.textContent = 'IP: ' + (d.tailscale.ip || '100.x.y.z');
+            tsBtn.textContent = 'Disconnect';
+            tsBtn.className = 'btn btn-danger';
+          } else if (d.tailscale.auth_url) {
+            tsStat.textContent = 'Auth Required';
+            tsStat.style.color = '#ffd600';
+            tsIp.innerHTML = `<a href="${d.tailscale.auth_url}" target="_blank" style="color:var(--accent);">Click to Authenticate</a>`;
+            tsBtn.textContent = 'Login with Tailscale';
+            tsBtn.className = 'btn btn-secondary';
+          } else {
+            tsStat.textContent = 'Disconnected';
+            tsStat.style.color = 'var(--text-muted)';
+            tsIp.textContent = 'IP: -- (Click to connect)';
+            tsBtn.textContent = 'Connect Tailscale';
+            tsBtn.className = 'btn btn-secondary';
+          }
+        }
       } catch (e) {
         console.error(e);
+      }
+    }
+
+    async function toggleTailscale() {
+      const tsBtn = document.getElementById('ts-btn');
+      const isConnected = tsBtn && tsBtn.textContent.includes('Disconnect');
+      const endpoint = isConnected ? '/api/tailscale/down' : '/api/tailscale/up';
+      if (tsBtn) tsBtn.textContent = 'Connecting...';
+      try {
+        const res = await fetch(endpoint, { method: 'POST' });
+        const d = await res.json();
+        if (d.status && d.status.auth_url) {
+          window.open(d.status.auth_url, '_blank');
+        }
+        updateStatus();
+      } catch (e) {
+        console.error('Tailscale error:', e);
+        updateStatus();
       }
     }
 

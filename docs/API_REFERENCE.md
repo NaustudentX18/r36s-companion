@@ -26,7 +26,34 @@ Retrieves real-time system performance and networking metrics.
 
 ---
 
-## 2. Wireless Networks
+## 2. Tailscale Remote Mesh
+
+### 2.1 Get Tailscale Status: `GET /api/tailscale/status`
+Returns the status of the WireGuard mesh, local Tailscale IP, MagicDNS name, and pending authentication URL.
+
+#### Response (`200 OK`):
+```json
+{
+  "installed": true,
+  "running": true,
+  "connected": true,
+  "backend_state": "Running",
+  "ip": "100.85.12.34",
+  "magic_dns": "r36s-companion.tailnet-xyz.ts.net",
+  "auth_url": "",
+  "peers_count": 4
+}
+```
+
+### 2.2 Authenticate / Connect Tailscale: `POST /api/tailscale/up`
+Triggers `tailscale up --reset --accept-routes=true` and extracts the web authentication URL for instant login.
+
+### 2.3 Disconnect Tailscale: `POST /api/tailscale/down`
+Tears down the `tailscale0` WireGuard tunnel.
+
+---
+
+## 3. Wireless Networks
 
 ### 2.1 Scan Networks: `GET /api/wifi/scan`
 Triggers a fresh scan of surrounding 2.4 GHz 802.11b/g/n access points.

@@ -93,6 +93,51 @@ def check_romm():
     except:
         return False
 
+def get_tailscale_status():
+    installed = os.path.exists("/usr/bin/tailscale") or os.path.exists("/usr/sbin/tailscale")
+    if not installed:
+        return {
+            "installed": False,
+            "running": False,
+            "connected": False,
+            "ip": "",
+            "magic_dns": "",
+            "auth_url": "",
+            "peers_count": 0
+        }
+    try:
+        proc = subprocess.run(["tailscale", "status", "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=2)
+        if proc.returncode == 0 and proc.stdout:
+            data = json.loads(proc.stdout)
+            backend_state = data.get("BackendState", "Stopped")
+            self_node = data.get("Self", {})
+            ips = self_node.get("TailscaleIPs", [])
+            ts_ip = ips[0] if ips else ""
+            dns_name = self_node.get("DNSName", "").rstrip(".")
+            auth_url = data.get("AuthURL", "")
+            peers = data.get("Peer", {}) or {}
+            return {
+                "installed": True,
+                "running": True,
+                "connected": backend_state == "Running",
+                "backend_state": backend_state,
+                "ip": ts_ip,
+                "magic_dns": dns_name,
+                "auth_url": auth_url,
+                "peers_count": len(peers)
+            }
+    except Exception:
+        pass
+    return {
+        "installed": True,
+        "running": False,
+        "connected": False,
+        "ip": "",
+        "magic_dns": "",
+        "auth_url": "",
+        "peers_count": 0
+    }
+
 def sync_r36s_time():
     # Attempt time sync via SSH or date push
     cur_time = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -170,12 +215,16 @@ class CompanionHandler(BaseHTTPRequestHandler):
                     "latency_ms": r36s_lat
                 },
                 "wifi": wifi,
+                "tailscale": get_tailscale_status(),
                 "romm": {
                     "url": ROMM_SERVER,
                     "reachable": romm_ok
                 }
             }
             self._send_json(data)
+
+        elif path == "/api/tailscale/status":
+            self._send_json(get_tailscale_status())
 
         elif path == "/api/wifi/scan":
             networks = []
@@ -263,6 +312,33 @@ class CompanionHandler(BaseHTTPRequestHandler):
         elif path == "/api/time/sync":
             success, msg = sync_r36s_time()
             self._send_json({"success": success, "message": msg})
+
+        elif path == "/api/tailscale/up":
+            raw_data = self.rfile.read(length)
+            try:
+                # Initiate background login process if not connected
+                cmd = ["tailscale", "up", "--reset", "--accept-routes=true", "--timeout=5s"]
+                res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                st = get_tailscale_status()
+                # Check for auth url in output
+                out = (res.stderr + " " + res.stdout).strip()
+                auth_url = ""
+                for token in out.split():
+                    if "tailscale.com" in token and ("https://" in token or "http://" in token):
+                        auth_url = token.strip()
+                        break
+                if auth_url:
+                    st["auth_url"] = auth_url
+                self._send_json({"success": True, "status": st, "raw": out})
+            except Exception as e:
+                self._send_json({"success": False, "error": str(e)}, 500)
+
+        elif path == "/api/tailscale/down":
+            try:
+                res = subprocess.run(["tailscale", "down"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                self._send_json({"success": True, "message": "Tailscale disconnected"})
+            except Exception as e:
+                self._send_json({"success": False, "error": str(e)}, 500)
 
         elif path == "/api/wifi/hotspot":
             raw_data = self.rfile.read(length)

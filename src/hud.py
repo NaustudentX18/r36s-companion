@@ -69,6 +69,24 @@ def get_wifi_info():
         pass
     return ssid, ip
 
+def get_tailscale_info():
+    ts_ip = "--"
+    auth_url = ""
+    connected = False
+    try:
+        proc = subprocess.run(["tailscale", "status", "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1.5)
+        if proc.returncode == 0 and proc.stdout:
+            data = json.loads(proc.stdout)
+            backend_state = data.get("BackendState", "")
+            connected = (backend_state == "Running")
+            self_node = data.get("Self", {})
+            ips = self_node.get("TailscaleIPs", [])
+            ts_ip = ips[0] if ips else "--"
+            auth_url = data.get("AuthURL", "")
+    except:
+        pass
+    return connected, ts_ip, auth_url
+
 def render_rgb565(img, fb_file):
     arr = np.asarray(img, dtype=np.uint16)
     r = (arr[:, :, 0] >> 3) << 11
@@ -79,7 +97,7 @@ def render_rgb565(img, fb_file):
     fb_file.write(rgb565.tobytes())
 
 # Draw Page 0: Status & Telemetry
-def draw_dashboard(draw, online, temp, ram_used, ram_tot, ssid, ip):
+def draw_dashboard(draw, online, temp, ram_used, ram_tot, ssid, ip, ts_connected, ts_ip):
     draw.rectangle([0, 0, WIDTH, HEIGHT], fill=(15, 17, 26))
     # Top banner
     draw.rectangle([0, 0, WIDTH, 32], fill=(26, 29, 46))
@@ -90,21 +108,23 @@ def draw_dashboard(draw, online, temp, ram_used, ram_tot, ssid, ip):
     link_bg = (0, 70, 40) if online else (80, 20, 20)
     link_fg = (0, 255, 120) if online else (255, 80, 80)
     status_txt = f"● R36S LINK: ONLINE (192.168.7.2)" if online else "○ R36S LINK: WAITING FOR OTG..."
-    draw.rectangle([10, 42, 310, 74], fill=link_bg)
-    draw.text((20, 52), status_txt, fill=link_fg)
+    draw.rectangle([10, 38, 310, 68], fill=link_bg)
+    draw.text((20, 48), status_txt, fill=link_fg)
 
     # Telemetry Card
-    draw.rectangle([10, 82, 310, 192], fill=(26, 29, 46))
-    draw.text((20, 92), f"Pi Temp: {temp}°C", fill=(255, 255, 255))
-    draw.text((170, 92), f"RAM: {ram_used}/{ram_tot} MB", fill=(255, 255, 255))
+    draw.rectangle([10, 74, 310, 196], fill=(26, 29, 46))
+    draw.text((20, 82), f"Pi Temp: {temp}°C", fill=(255, 255, 255))
+    draw.text((170, 82), f"RAM: {ram_used}/{ram_tot} MB", fill=(255, 255, 255))
 
     # RAM meter bar
     pct = min(1.0, max(0.0, ram_used / max(1, ram_tot)))
-    draw.rectangle([20, 114, 300, 122], fill=(40, 45, 65))
-    draw.rectangle([20, 114, int(20 + 280 * pct), 122], fill=(0, 200, 255))
+    draw.rectangle([20, 102, 300, 108], fill=(40, 45, 65))
+    draw.rectangle([20, 102, int(20 + 280 * pct), 108], fill=(0, 200, 255))
 
-    draw.text((20, 134), f"Wi-Fi WAN: {ssid}", fill=(224, 230, 237))
-    draw.text((20, 154), f"Pi IP: {ip}", fill=(139, 155, 180))
+    draw.text((20, 116), f"Wi-Fi WAN: {ssid}", fill=(224, 230, 237))
+    draw.text((20, 134), f"Pi IP: {ip}", fill=(139, 155, 180))
+    ts_color = (0, 255, 120) if ts_connected else (139, 155, 180)
+    draw.text((20, 152), f"Tailscale: {ts_ip if ts_connected else 'Disconnected'}", fill=ts_color)
     draw.text((20, 172), f"Web Portal: http://192.168.7.1", fill=(0, 255, 204))
 
     # Footer
@@ -112,15 +132,23 @@ def draw_dashboard(draw, online, temp, ram_used, ram_tot, ssid, ip):
     draw.text((25, 215), "👉 Tap screen for QR Code & Quick Controls", fill=(139, 155, 180))
 
 # Draw Page 1: QR Code
-def draw_qr_page(draw, ip):
+def draw_qr_page(draw, ip, ts_auth_url):
     draw.rectangle([0, 0, WIDTH, HEIGHT], fill=(15, 17, 26))
     draw.rectangle([0, 0, WIDTH, 32], fill=(26, 29, 46))
-    draw.text((10, 8), "📱 SCAN TO CONNECT PORTAL", fill=(0, 255, 204))
+
+    if ts_auth_url:
+        draw.text((10, 8), "🔑 SCAN TO AUTH TAILSCALE", fill=(0, 255, 204))
+        target_url = ts_auth_url
+        sub_title = "Tailscale Login"
+    else:
+        draw.text((10, 8), "📱 SCAN TO CONNECT PORTAL", fill=(0, 255, 204))
+        target_url = f"http://{ip}" if ip != "--" else "http://192.168.7.1"
+        sub_title = "Instant Portal Access"
+
     draw.text((270, 8), "P2/4", fill=(139, 155, 180))
 
-    portal_url = f"http://{ip}" if ip != "--" else "http://192.168.7.1"
     qr = qrcode.QRCode(box_size=4, border=1)
-    qr.add_data(portal_url)
+    qr.add_data(target_url)
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
     qr_img = qr_img.resize((140, 140))
@@ -129,8 +157,9 @@ def draw_qr_page(draw, ip):
     draw.bitmap((20, 48), qr_img)
     draw.text((175, 75), "Point phone", fill=(255, 255, 255))
     draw.text((175, 95), "camera here!", fill=(255, 255, 255))
-    draw.text((175, 125), "Instant Access:", fill=(139, 155, 180))
-    draw.text((175, 145), portal_url, fill=(0, 255, 204))
+    draw.text((175, 125), sub_title, fill=(139, 155, 180))
+    short_url = target_url if len(target_url) < 18 else target_url[:16] + "..."
+    draw.text((175, 145), short_url, fill=(0, 255, 204))
 
     draw.rectangle([0, 205, WIDTH, HEIGHT], fill=(20, 24, 38))
     draw.text((45, 215), "👉 Tap to view Game Marquee HUD", fill=(139, 155, 180))
@@ -221,6 +250,7 @@ def main():
             temp = get_cpu_temp()
             ram_u, ram_tot = get_ram_mb()
             ssid, ip = get_wifi_info()
+            ts_connected, ts_ip, ts_auth = get_tailscale_info()
 
             try:
                 if os.path.exists("/tmp/hud_page"):
@@ -230,9 +260,9 @@ def main():
             except:
                 pass
             if current_page == 0:
-                draw_dashboard(draw, online, temp, ram_u, ram_tot, ssid, ip)
+                draw_dashboard(draw, online, temp, ram_u, ram_tot, ssid, ip, ts_connected, ts_ip)
             elif current_page == 1:
-                draw_qr_page(draw, ip)
+                draw_qr_page(draw, ip, ts_auth)
             elif current_page == 2:
                 draw_marquee(draw, online)
             elif current_page == 3:
