@@ -1,0 +1,16 @@
+[Unit]
+Description=R36S 2.4-inch Screen Cyber-HUD & Touch Daemon
+After=r36s-usb-gadget.service
+Wants=r36s-usb-gadget.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/r36s-companion
+ExecStart=/usr/bin/python3 /opt/r36s-companion/hud.py
+Restart=always
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

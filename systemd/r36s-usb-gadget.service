@@ -1,0 +1,14 @@
+[Unit]
+Description=R36S USB Gadget (CDC-ECM Ethernet + Serial)
+DefaultDependencies=no
+After=systemd-modules-load.service sys-kernel-config.mount
+Before=network-pre.target dnsmasq.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/r36s-usb-gadget.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target multi-user.target

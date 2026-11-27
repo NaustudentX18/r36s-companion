@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>R36S Smart Companion</title>
+  <style>
+    :root {
+      --bg-dark: #0f111a;
+      --card-bg: #1a1d2e;
+      --accent: #00ffcc;
+      --accent-hover: #00ccaa;
+      --neon-pink: #ff007f;
+      --neon-blue: #00bfff;
+      --text-main: #e0e6ed;
+      --text-muted: #8b9bb4;
+      --border: #2a3045;
+      --success: #00e676;
+      --danger: #ff5252;
+      --warning: #ffd600;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace, sans-serif; }
+    body { background-color: var(--bg-dark); color: var(--text-main); min-height: 100vh; padding: 16px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 2px solid var(--border); margin-bottom: 20px; }
+    .logo { font-size: 1.4rem; font-weight: 800; color: var(--accent); letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; }
+    .badge-online { background: rgba(0,230,118,0.2); color: var(--success); border: 1px solid var(--success); }
+    .badge-offline { background: rgba(255,82,82,0.2); color: var(--danger); border: 1px solid var(--danger); }
+    
+    .nav-tabs { display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+    .tab-btn { background: var(--card-bg); border: 1px solid var(--border); color: var(--text-muted); padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; white-space: nowrap; }
+    .tab-btn.active, .tab-btn:hover { background: rgba(0,255,204,0.1); color: var(--accent); border-color: var(--accent); }
+    
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px; position: relative; }
+    .card h3 { font-size: 0.95rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.5px; }
+    .card .stat-val { font-size: 1.6rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .card .stat-desc { font-size: 0.85rem; color: var(--text-muted); }
+
+    .btn { background: var(--accent); color: #000; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+    .btn:hover { background: var(--accent-hover); box-shadow: 0 0 12px rgba(0,255,204,0.4); }
+    .btn-secondary { background: #2a3045; color: var(--text-main); }
+    .btn-secondary:hover { background: #373e59; box-shadow: none; }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .dropzone { border: 2px dashed var(--accent); border-radius: 12px; padding: 40px 20px; text-align: center; background: rgba(0,255,204,0.03); cursor: pointer; transition: 0.2s; margin-bottom: 20px; }
+    .dropzone:hover { background: rgba(0,255,204,0.08); }
+    .wifi-list { display: flex; flex-direction: column; gap: 8px; max-height: 350px; overflow-y: auto; }
+    .wifi-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); }
+    input[type="text"], input[type="password"] { width: 100%; padding: 10px 14px; background: #0f111a; border: 1px solid var(--border); border-radius: 8px; color: #fff; margin-bottom: 12px; }
+    .log-box { background: #0a0c12; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 0.85rem; color: #76ff03; max-height: 200px; overflow-y: auto; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">
+        <span>🎮 R36S SMART COMPANION</span>
+      </div>
+      <div id="handheld-status-badge" class="badge badge-offline">Checking R36S...</div>
+    </header>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('dashboard')">Status & Telemetry</button>
+      <button class="tab-btn" onclick="switchTab('screen')">2.4" Screen HUD</button>
+      <button class="tab-btn" onclick="switchTab('wifi')">Wi-Fi & Hotspot</button>
+      <button class="tab-btn" onclick="switchTab('airdrop')">ROM AirDrop</button>
+      <button class="tab-btn" onclick="switchTab('romm')">RomM Server</button>
+      <button class="tab-btn" onclick="switchTab('actions')">Quick Actions</button>
+    </div>
+
+    <!-- DASHBOARD TAB -->
+    <div id="tab-dashboard" class="tab-content active">
+      <div class="grid">
+        <div class="card">
+          <h3>R36S Handheld (OTG)</h3>
+          <div id="r36s-status" class="stat-val">Offline</div>
+          <div id="r36s-ip" class="stat-desc">IP: 192.168.7.2 (CDC-ECM)</div>
+        </div>
+        <div class="card">
+          <h3>Pi Companion</h3>
+          <div id="pi-temp" class="stat-val">--°C</div>
+          <div id="pi-ram" class="stat-desc">RAM: -- / 512 MB</div>
+        </div>
+        <div class="card">
+          <h3>Active Wi-Fi WAN</h3>
+          <div id="wifi-ssid" class="stat-val">--</div>
+          <div id="wifi-ip" class="stat-desc">IP: --</div>
+        </div>
+        <div class="card">
+          <h3>RomM Integration</h3>
+          <div id="romm-status" class="stat-val">Checking...</div>
+          <div id="romm-url" class="stat-desc">192.168.4.219:3690</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN HUD TAB -->
+    <div id="tab-screen" class="tab-content">
+      <div class="card" style="margin-bottom:16px;">
+        <h3>2.4" Hardware Display & Touch HUD</h3>
+        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:14px;">
+          Controls for the SHCHV 2.4" 320x240 SPI TFT screen attached to the Pi Zero 2 W GPIO.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <button class="btn btn-secondary" onclick="setScreenPage(0)">📊 Telemetry HUD</button>
+          <button class="btn btn-secondary" onclick="setScreenPage(1)">📱 QR Quick-Connect</button>
+          <button class="btn btn-secondary" onclick="setScreenPage(2)">🕹️ Game Marquee</button>
+          <button class="btn btn-secondary" onclick="setScreenPage(3)">⚡ Touch Controls</button>
+        </div>
+        <div style="border-top:1px solid var(--border); padding-top:14px; margin-top:10px;">
+          <h4 style="font-size:0.85rem; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase;">Hardware Overlay Control:</h4>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" onclick="toggleScreenHardware('enable')">✅ Enable Screen Driver (config.txt)</button>
+            <button class="btn btn-danger" onclick="toggleScreenHardware('disable')">❌ Disable Screen</button>
+            <button class="btn btn-secondary" onclick="toggleScreenHardware('status')">🔍 Check Status</button>
+          </div>
+        </div>
+        <div id="screen-log" class="log-box" style="margin-top:14px;">Screen controller ready.</div>
+      </div>
+    </div>
+
+    <!-- WIFI TAB -->
+    <div id="tab-wifi" class="tab-content">
+      <div class="card" style="margin-bottom: 16px;">
+        <h3>Wi-Fi Connection Manager</h3>
+        <div style="display:flex; gap:10px; margin-bottom: 14px;">
+          <button class="btn btn-secondary" onclick="scanWifi()">🔄 Scan Networks</button>
+          <button class="btn btn-secondary" onclick="toggleHotspot('start')">📡 Start R36S Hotspot</button>
+          <button class="btn btn-danger" onclick="toggleHotspot('stop')">⏹ Stop Hotspot</button>
+        </div>
+        <div id="wifi-list" class="wifi-list">Click "Scan Networks" to view nearby Wi-Fi APs...</div>
+      </div>
+      <div class="card">
+        <h3>Connect to Wi-Fi</h3>
+        <input type="text" id="wifi-connect-ssid" placeholder="Network SSID (e.g., iPhone Hotspot)">
+        <input type="password" id="wifi-connect-pwd" placeholder="Password (WPA2/WPA3)">
+        <button class="btn" onclick="connectWifi()">Connect</button>
+      </div>
+    </div>
+
+    <!-- AIRDROP TAB -->
+    <div id="tab-airdrop" class="tab-content">
+      <div class="card">
+        <h3>Direct ROM AirDrop to R36S</h3>
+        <p style="margin-bottom:14px; font-size:0.9rem; color:var(--text-muted);">
+          Drag & drop ROM files (.zip, .gba, .gbc, .sfc, .nes, .md, .nds). They will be automatically placed in the correct console directory and synced to R36S over USB.
+        </p>
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+          <p style="font-size:1.1rem; font-weight:bold; margin-bottom:6px;">Drop ROM files here or click to browse</p>
+          <span style="font-size:0.85rem; color:var(--text-muted);">Supports single files and multi-file batch uploads</span>
+          <input type="file" id="file-input" multiple style="display:none;" onchange="handleFiles(this.files)">
+        </div>
+        <div id="upload-status" class="log-box" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- ROMM TAB -->
+    <div id="tab-romm" class="tab-content">
+      <div class="card">
+        <h3>RomM Game Library (`http://192.168.4.219:3690`)</h3>
+        <div style="display:flex; gap:10px; margin-bottom:16px;">
+          <input type="text" id="romm-search-input" placeholder="Search title (e.g. Zelda, Mario, Pokemon)..." style="margin-bottom:0;">
+          <button class="btn" onclick="searchRomm()">Search</button>
+        </div>
+        <div id="romm-results" style="font-size:0.9rem; color:var(--text-muted);">Search your home RomM library directly from the handheld companion.</div>
+      </div>
+    </div>
+
+    <!-- ACTIONS TAB -->
+    <div id="tab-actions" class="tab-content">
+      <div class="card">
+        <h3>Handheld Maintenance & Sync</h3>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
+          <button class="btn" onclick="syncTime()">⏰ Synchronize Real-Time Clock (NTP to R36S)</button>
+          <button class="btn btn-secondary" onclick="fetchStatus()">🔄 Refresh Status & Ping</button>
+          <a class="btn btn-secondary" href="http://192.168.7.1:8384" target="_blank" style="text-decoration:none;">🔄 Open Syncthing Cloud Save Sync (Port 8384)</a>
+        </div>
+        <div id="action-log" class="log-box" style="margin-top:16px;">Ready.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-' + tab).classList.add('active');
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const d = await res.json();
+        
+        // Update R36S
+        const rBadge = document.getElementById('handheld-status-badge');
+        const rStat = document.getElementById('r36s-status');
+        if (d.r36s.online) {
+          rBadge.textContent = 'R36S ONLINE (' + d.r36s.latency_ms + ' ms)';
+          rBadge.className = 'badge badge-online';
+          rStat.textContent = 'Online (' + d.r36s.latency_ms + ' ms)';
+          rStat.style.color = 'var(--success)';
+        } else {
+          rBadge.textContent = 'R36S OFFLINE';
+          rBadge.className = 'badge badge-offline';
+          rStat.textContent = 'Disconnected';
+          rStat.style.color = 'var(--danger)';
+        }
+
+        // Pi
+        document.getElementById('pi-temp').textContent = d.pi.cpu_temp_c + ' °C';
+        document.getElementById('pi-ram').textContent = `RAM: ${d.pi.ram.used_mb} / ${d.pi.ram.total_mb} MB`;
+
+        // Wi-Fi
+        document.getElementById('wifi-ssid').textContent = d.wifi.ssid || (d.wifi.connected ? 'Connected' : 'No Wi-Fi');
+        document.getElementById('wifi-ip').textContent = 'IP: ' + (d.wifi.ip || '--');
+
+        // RomM
+        const rommStat = document.getElementById('romm-status');
+        rommStat.textContent = d.romm.reachable ? 'Online' : 'Unreachable';
+        rommStat.style.color = d.romm.reachable ? 'var(--success)' : 'var(--danger)';
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function setScreenPage(page) {
+      const res = await fetch('/api/screen/page', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({page})
+      });
+      const d = await res.json();
+      document.getElementById('screen-log').textContent = 'Switched 2.4" Screen HUD to Page ' + (page + 1);
+    }
+
+    async function toggleScreenHardware(action) {
+      const log = document.getElementById('screen-log');
+      log.textContent = 'Running screen action: ' + action + '...';
+      const res = await fetch('/api/screen/toggle', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action})
+      });
+      const d = await res.json();
+      log.textContent = d.output || (d.success ? 'Success' : 'Failed: ' + d.error);
+    }
+
+    async function scanWifi() {
+      const list = document.getElementById('wifi-list');
+      list.innerHTML = 'Scanning Wi-Fi frequencies...';
+      try {
+        const res = await fetch('/api/wifi/scan');
+        const d = await res.json();
+        list.innerHTML = '';
+        if (!d.networks || d.networks.length === 0) {
+          list.innerHTML = '<div>No Wi-Fi networks found.</div>';
+          return;
+        }
+        d.networks.forEach(net => {
+          const item = document.createElement('div');
+          item.className = 'wifi-item';
+          item.innerHTML = `
+            <div>
+              <strong>${net.ssid}</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">${net.security} • Signal: ${net.signal}%</div>
+            </div>
+            <button class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;" onclick="selectWifi('${net.ssid}')">Select</button>
+          `;
+          list.appendChild(item);
+        });
+      } catch (e) {
+        list.innerHTML = 'Scan failed: ' + e;
+      }
+    }
+
+    function selectWifi(ssid) {
+      document.getElementById('wifi-connect-ssid').value = ssid;
+      document.getElementById('wifi-connect-pwd').focus();
+    }
+
+    async function connectWifi() {
+      const ssid = document.getElementById('wifi-connect-ssid').value;
+      const pwd = document.getElementById('wifi-connect-pwd').value;
+      alert(`Connecting to ${ssid}...`);
+      const res = await fetch('/api/wifi/connect', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ssid, password: pwd})
+      });
+      const d = await res.json();
+      alert(d.success ? 'Connected successfully!' : 'Failed: ' + d.error);
+      fetchStatus();
+    }
+
+    async function toggleHotspot(action) {
+      const res = await fetch('/api/wifi/hotspot', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action})
+      });
+      const d = await res.json();
+      alert(d.output || 'Done');
+      fetchStatus();
+    }
+
+    async function syncTime() {
+      const box = document.getElementById('action-log');
+      box.textContent = 'Synchronizing real-time clock to R36S...';
+      const res = await fetch('/api/time/sync', {method: 'POST'});
+      const d = await res.json();
+      box.textContent = d.message;
+    }
+
+    async function searchRomm() {
+      const q = document.getElementById('romm-search-input').value;
+      const box = document.getElementById('romm-results');
+      box.innerHTML = 'Searching RomM...';
+      const res = await fetch('/api/romm/search?q=' + encodeURIComponent(q));
+      const d = await res.json();
+      if (!d || d.length === 0) {
+        box.innerHTML = 'No matching ROMs found.';
+        return;
+      }
+      box.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+    }
+
+    async function handleFiles(files) {
+      const box = document.getElementById('upload-status');
+      box.style.display = 'block';
+      box.textContent = `Uploading ${files.length} file(s)...`;
+      
+      const formData = new FormData();
+      for (let i = 0; i < files.length; i++) {
+        formData.append('files', files[i]);
+      }
+
+      try {
+        const res = await fetch('/api/rom/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const d = await res.json();
+        if (d.success) {
+          box.textContent = `Successfully uploaded and dispatched ${d.files.length} file(s) to R36S!`;
+        } else {
+          box.textContent = 'Upload failed: ' + d.error;
+        }
+      } catch (e) {
+        box.textContent = 'Error during upload: ' + e;
+      }
+    }
+
+    // Auto-refresh status every 5 seconds
+    fetchStatus();
+    setInterval(fetchStatus, 5000);
+  </script>
+</body>
+</html>

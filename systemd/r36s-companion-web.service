@@ -1,0 +1,16 @@
+[Unit]
+Description=R36S Companion OS Web Portal
+After=network.target r36s-usb-gadget.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/r36s-companion
+ExecStart=/usr/bin/python3 /opt/r36s-companion/app.py
+Restart=always
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=R36S Fallback Travel Hotspot Watchdog
+After=network.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/r36s-wifi-watchdog.sh
+Restart=always
+RestartSec=15s
+
+[Install]
+WantedBy=multi-user.target

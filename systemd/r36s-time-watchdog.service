@@ -1,0 +1,13 @@
+[Unit]
+Description=R36S Clock Auto-Sync Watchdog
+After=r36s-usb-gadget.service chrony.service
+Wants=chrony.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/r36s-time-watchdog.sh
+Restart=always
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target

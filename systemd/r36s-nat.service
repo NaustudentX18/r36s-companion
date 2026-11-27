@@ -1,0 +1,12 @@
+[Unit]
+Description=R36S USB NAT & IP Forwarding
+After=network.target r36s-usb-gadget.service
+Wants=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/r36s-nat.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
