@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=R36S Companion
+Exec=/usr/share/APPLaunch/bin/r36s-companion
+Terminal=false
+Sysplause=true
+Icon=share/images/r36s-companion.png
+Type=Application
+Categories=Utility;Network;Game;
